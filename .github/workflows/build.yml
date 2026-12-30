@@ -1,0 +1,27 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set vcpkg registries
+        shell: pwsh
+        run: |
+          $ms = "https://github.com/microsoft/vcpkg.git"
+          $cg = "https://gitlab.com/colorglass/vcpkg-colorglass"
+          $msHead = (git ls-remote $ms HEAD).Split("`t")[0]
+          $cgHead = (git ls-remote $cg HEAD).Split("`t")[0]
+          @{
+            "default-registry" = @{ kind = "git"; repository = $ms; baseline = $msHead }
+            registries = @(@{ kind = "git"; repository = $cg; baseline = $cgHead; packages = @("commonlibsse-ng") })
+          } | ConvertTo-Json -Depth 5 | Set-Content vcpkg-configuration.json
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+          cmake --build build --config Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GalaxyCycler-dll
+          path: build/Release/GalaxyCycler.dll
